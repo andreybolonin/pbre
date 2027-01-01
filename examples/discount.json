@@ -1,0 +1,19 @@
+{
+    "schemaVersion": 1,
+    "id": "corporate_discount",
+    "name": "Corporate Discount",
+    "priority": 100,
+    "conditions": {
+        "all": [
+            {"field": "order.total", "operator": "gt", "value": 100000},
+            {"field": "customer.country", "operator": "in", "value": ["DE", "FR", "IT"]},
+            {"any": [
+                {"field": "customer.vip", "operator": "eq", "value": true},
+                {"field": "customer.level", "operator": "eq", "value": "gold"}
+            ]}
+        ]
+    },
+    "actions": [
+        {"type": "apply_discount", "parameters": {"percent": 15}}
+    ]
+}
