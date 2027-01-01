@@ -1,0 +1,30 @@
+name: Bug report
+description: Report incorrect results, an exception or an integration problem.
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: PHP and PBRe versions
+      placeholder: PHP 8.4.29, PBRe 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include a small rule, input and any custom operators. Replace private data with synthetic values.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected decision
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual decision or exception
+      description: Include a redacted trace when useful.
+    validations:
+      required: true

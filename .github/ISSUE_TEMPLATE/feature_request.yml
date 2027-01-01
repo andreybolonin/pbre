@@ -1,0 +1,21 @@
+name: Feature request
+description: Propose a use case for the rule engine.
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What decision do you need to make?
+      description: Describe the business rule and what makes it difficult to express today.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example input and expected output
+      description: Include a small PHP or JSON example with synthetic values.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

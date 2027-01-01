@@ -1,6 +1,19 @@
 # PBRe · PHP Business Rules Engine
 
+[![CI](https://github.com/andreybolonin/pbre/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/andreybolonin/pbre/actions/workflows/ci.yml)
+[![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777bb4)](https://www.php.net/)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Packagist](https://img.shields.io/packagist/v/andreybolonin/pbre)](https://packagist.org/packages/andreybolonin/pbre)
+
 Evaluate rules from PHP or JSON, explain decisions and compare two versions on historical inputs. Requires PHP 8.4 or newer in the 8.x series. No runtime Composer dependencies.
+
+## Install
+
+```sh
+composer require andreybolonin/pbre:^0.1
+```
+
+Load your application's Composer autoloader before running the snippets below. See the [changelog](CHANGELOG.md) for release notes.
 
 ## Run locally
 
@@ -11,9 +24,12 @@ composer install
 php examples/run.php
 composer test
 composer analyse
+php benchmarks/run.php
 ```
 
 The [example](examples/run.php) combines a [discount rule in JSON](examples/discount.json) with an approval rule in PHP. It prints an explanation and compares two policies. One of the two orders changes its decision.
+
+Other runnable examples cover [customer segmentation](examples/segments.php) and [approval windows](examples/approval.php). See the [benchmark guide](benchmarks/README.md) to compare rule evaluation with and without tracing.
 
 ## Evaluate a rule
 
@@ -107,6 +123,7 @@ The [schema](schema/rules-v1.json) describes the wire format. `schemaVersion` id
 
 * The default maximum condition depth is 32 (configurable from 1 to 64) and `maxConditions` is 10,000 across all rules, including groups. Limit incoming document size separately before decoding.
 * Use string keys for maps and lists for sequences. Nested empty maps and numeric object keys are unsupported. Store large identifiers as strings and money in integer minor units within the platform integer range.
+* JSON integer literals outside the PHP integer range load as exact decimal strings and export as quoted strings. Pass matching IDs as strings in your input. Numeric operators such as `gt` reject these operands. Decimal and exponent literals follow PHP floating-point semantics.
 * An omitted allowlist accepts all names. An empty list denies all names. Set explicit allowlists for user-authored rules. Validate allowed action parameters in your application before executing them.
 
 ## Explain and execute

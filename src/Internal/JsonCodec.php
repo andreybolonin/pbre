@@ -15,7 +15,7 @@ final class JsonCodec
 {
     public static function decode(string $json): Rule|RuleSet
     {
-        $root = json_decode($json, false, 192, JSON_THROW_ON_ERROR);
+        $root = json_decode($json, false, 192, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         if (!$root instanceof \stdClass || 1 !== ($root->schemaVersion ?? null)) {
             throw new \InvalidArgumentException('Expected an object with schemaVersion 1.');
         }
