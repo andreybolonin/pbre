@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/andreybolonin/pbre/releases/tag/v0.2.0) · 2027-01-01
+
+* Store rules and complete rule sets in memory, local JSON files or an optional Doctrine DBAL database.
+* Edit a single draft per ID, publish atomically, archive and restore any previous publication as a new version.
+* Detect concurrent edits with revision checks and record the actor, reason, time and rollback source of every successful change.
+* Diff publications, evaluate a specific version and opt into a separate DBAL execution log with explicit retention.
+
+The JSON v1 format and the 0.1 evaluation API are unchanged. Existing consumers can continue to use the engine without storage or Doctrine. See the [storage guide](docs/storage.md).
+
 ## [0.1.0](https://github.com/andreybolonin/pbre/releases/tag/v0.1.0) · 2027-01-01
 
 PBRe's first public release evaluates business rules in PHP 8.4+ with no runtime Composer dependencies.

@@ -10,7 +10,7 @@ Evaluate rules from PHP or JSON, explain decisions and compare two versions on h
 ## Install
 
 ```sh
-composer require andreybolonin/pbre:^0.1
+composer require andreybolonin/pbre:^0.2
 ```
 
 Load your application's Composer autoloader before running the snippets below. See the [changelog](CHANGELOG.md) for release notes.
@@ -22,6 +22,7 @@ From the repository root, install development dependencies and run the checkout 
 ```sh
 composer install
 php examples/run.php
+php examples/versions.php
 composer test
 composer analyse
 php benchmarks/run.php
@@ -164,7 +165,25 @@ echo $report->changed; // 1
 
 `RuleTester` uses PHPUnit assertions. `Simulator` and `evaluateBatch()` work without PHPUnit. Both accept generators. Batch results preserve input keys. Simulation reads each record once and evaluates both definitions. The report counts changes to ordered rule IDs or action plans, changes to actions alone (`changedActions`), and rule hits for each version. `uncovered()` lists candidate IDs with zero matches. Supply `onChange: function ($key, $before, $after) { ... }` to inspect changed rows without accumulating the dataset.
 
-The caller supplies both versions. Persistence, publication history, UI and framework adapters are outside the current P0–P7 scope.
+## Publish and audit rules
+
+A repository stores either a single rule or a complete rule set under its ID. Drafts remain private to the editing API until you publish them. Publishing a set changes all its members in one write.
+
+```php
+use Pbre\RuleRepository;
+use Pbre\Storage\InMemoryStore;
+
+$repository = new RuleRepository(new InMemoryStore(), $engine);
+$draft = $repository->save($approval, expectedRevision: 0, actor: 'editor', reason: 'Initial threshold');
+$release = $repository->publish('approval', $draft->revision, 'reviewer', 'Approved');
+$result = $repository->evaluate('approval', $input);
+echo $result->version; // 1
+echo $result->decision->explain();
+```
+
+Use `checkout()` to read the definition and its revision together. Pass that exact revision back on every mutation. Handle `RevisionConflict` by reviewing the latest changes. The [runnable example](examples/versions.php) covers editing, publication, diff, rollback and replay.
+
+See the [storage guide](docs/storage.md) for local JSON files, the optional Doctrine DBAL 4.3+ adapter, publication history and execution log retention. The v1 rule format is unchanged. Upgrading from 0.1 requires no schema migration for existing rule definitions.
 
 ## License
 
