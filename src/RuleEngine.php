@@ -18,6 +18,7 @@ final class RuleEngine
      * @param list<string>|null $fields
      * @param list<string>|null $actions
      * @param list<string> $sensitive
+     * @param (\Closure(string, Decision): void)|null $onDecision
      */
     public function __construct(
         ?array $fields = null,
@@ -25,6 +26,7 @@ final class RuleEngine
         private readonly array $sensitive = [],
         int $maxDepth = 32,
         int $maxConditions = 10000,
+        private readonly ?\Closure $onDecision = null,
     ) {
         $this->operators = new Operators();
         $this->validator = new Validator($this->operators, $fields, $actions, $maxDepth, $maxConditions);
@@ -70,7 +72,12 @@ final class RuleEngine
         }
         $evaluation = new Evaluation($this->operators, $trace || $diagnostic, $diagnostic, $this->sensitive);
 
-        return $evaluation->run($set, is_array($context) ? new Context($context) : $context, $at);
+        $decision = $evaluation->run($set, is_array($context) ? new Context($context) : $context, $at);
+        if (null !== $this->onDecision) {
+            ($this->onDecision)($definition->id, $decision);
+        }
+
+        return $decision;
     }
 
     /**

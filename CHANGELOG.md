@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/andreybolonin/pbre/releases/tag/v0.3.0) · 2027-01-01
+
+* Integrate PBRe into Symfony 7.4 and 8.x with the optional [Symfony bundle](docs/symfony.md). Autowire the engine, repository and action executor, and register operators and handlers with PHP attributes.
+* Configure storage and cache immutable published versions. The DBAL driver bypasses the cache during transactions.
+* Dispatch selected actions through Messenger when the application explicitly executes a decision.
+* Validate definitions, explain decisions and inspect rule history from the console. Inspect evaluation timings and matches in the Symfony profiler.
+* Allow an optional decision listener on `RuleEngine` for profiling successful evaluations.
+
 ## [0.2.0](https://github.com/andreybolonin/pbre/releases/tag/v0.2.0) · 2027-01-01
 
 * Store rules and complete rule sets in memory, local JSON files or an optional Doctrine DBAL database.

@@ -10,7 +10,12 @@
         "doctrine/dbal": "^4.3",
         "opis/json-schema": "^2.4",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^13.0"
+        "phpunit/phpunit": "^13.0",
+        "symfony/framework-bundle": "^7.4 || ^8.0",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/messenger": "^7.4 || ^8.0",
+        "symfony/web-profiler-bundle": "^7.4 || ^8.0",
+        "symfony/twig-bundle": "^7.4 || ^8.0"
     },
     "autoload": {
         "psr-4": { "Pbre\\": "src/" }
@@ -19,6 +24,10 @@
         "psr-4": { "Pbre\\Tests\\": "tests/" }
     },
     "suggest": {
+        "symfony/framework-bundle": "Install ^7.4 or ^8.0 to use PbreBundle.",
+        "symfony/console": "Enable the PBRe console commands.",
+        "symfony/messenger": "Dispatch explicitly registered rule actions through a message bus.",
+        "symfony/web-profiler-bundle": "Inspect decisions in the Symfony profiler.",
         "doctrine/dbal": "Install ^4.3 to store rule history in a relational database.",
         "phpunit/phpunit": "Required only for Pbre\\Testing\\RuleTester assertions."
     },

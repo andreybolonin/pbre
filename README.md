@@ -10,10 +10,12 @@ Evaluate rules from PHP or JSON, explain decisions and compare two versions on h
 ## Install
 
 ```sh
-composer require andreybolonin/pbre:^0.2
+composer require andreybolonin/pbre:^0.3
 ```
 
 Load your application's Composer autoloader before running the snippets below. See the [changelog](CHANGELOG.md) for release notes.
+
+For Symfony 7.4 and 8.x, register the optional [Symfony bundle](docs/symfony.md) to use autowiring, console commands, Messenger and the profiler.
 
 ## Run locally
 
