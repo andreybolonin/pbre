@@ -3,7 +3,7 @@
 PBRe includes an optional bundle for Symfony FrameworkBundle 7.4 and 8.x on PHP 8.4+. Install PBRe in your Symfony application.
 
 ```sh
-composer require andreybolonin/pbre:^0.3
+composer require andreybolonin/pbre:^0.4
 ```
 
 Register the bundle in your application's `config/bundles.php` array.
@@ -77,6 +77,22 @@ final readonly class RequestApproval
 ```
 
 For custom conditions, implement `Pbre\OperatorInterface` and add `#[Pbre\Bridge\Symfony\AsRuleOperator('my_operator')]` using the fully qualified class name or an import. With manual configuration, use the `pbre.operator` and `pbre.action` service tags with a `name` attribute. Register each name once.
+
+## Typed policies in 0.4
+
+PBRe 0.4 supports [typed schemas and expressions](expressions.md). For the approval example above, the following configuration adds input and action validation.
+
+```yaml
+pbre:
+    strict: true
+    context_schema:
+        order.total: int
+        customer.new: bool
+    action_schema:
+        require_approval: {}
+```
+
+The schema applies to every evaluation on the configured engine, including the console and repository. Use a separate engine per input contract if your application evaluates unrelated kinds of facts. Each action needs an entry, including fallback and Messenger actions. A parameterless action has an empty map. The executor checks the whole plan before its first handler.
 
 ## Messenger
 

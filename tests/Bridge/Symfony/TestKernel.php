@@ -46,6 +46,19 @@ final class TestKernel extends Kernel
         ]);
         $container->loadFromExtension('pbre', [
             'sensitive' => ['order.total'],
+            'strict' => true,
+            'context_schema' => [
+                'order.total' => ['type' => 'int', 'required' => false],
+                'customer.country' => ['type' => 'string', 'required' => false],
+                'customer.level' => ['type' => 'string', 'required' => false],
+                'customer.vip' => ['type' => 'bool', 'required' => false],
+                'send' => ['type' => 'bool', 'required' => false],
+            ],
+            'action_schema' => [
+                'approval' => [],
+                'apply_discount' => ['percent' => 'int'],
+                'notify' => ['amount' => 'int'],
+            ],
             'actions' => ['apply_discount', 'approval', 'notify'],
             'messenger_actions' => ['notify'],
             'storage' => ['driver' => 'json', 'directory' => $this->getCacheDir()],

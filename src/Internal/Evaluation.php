@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Pbre\Internal;
 
+use Pbre\ActionSchema;
 use Pbre\AmbiguousDecision;
 use Pbre\Condition;
 use Pbre\Context;
 use Pbre\ContextProvider;
 use Pbre\Decision;
+use Pbre\Expression;
+use Pbre\FieldRef;
 use Pbre\Rule;
 use Pbre\RuleSet;
 use Pbre\Strategy;
@@ -16,16 +19,22 @@ use Pbre\Strategy;
 /** @internal One evaluation owns all mutable state, including optional diagnostics. */
 final readonly class Evaluation
 {
+    private Resolver $resolver;
+
     /** @param list<string> $sensitive */
     public function __construct(
         private Operators $operators,
         private bool $trace,
         private bool $diagnostic,
         private array $sensitive,
+        private ?ActionSchema $actionSchema,
+        private bool $strict,
+        private ?\DateTimeInterface $at,
     ) {
+        $this->resolver = new Resolver($at);
     }
 
-    public function run(RuleSet $set, Context $context, ?\DateTimeInterface $at): Decision
+    public function run(RuleSet $set, Context $context): Decision
     {
         $started = hrtime(true);
         $rules = $set->rules;
@@ -40,7 +49,7 @@ final readonly class Evaluation
                 $stop => 'strategy',
                 !$rule->enabled => 'disabled',
                 null !== $rule->exclusiveGroup && isset($groups[$rule->exclusiveGroup]) => 'exclusive_group',
-                !$this->active($rule, $at) => 'outside_window',
+                !$this->active($rule, $this->at) => 'outside_window',
                 default => null,
             };
             $node = [];
@@ -73,7 +82,14 @@ final readonly class Evaluation
             }
         }
 
-        return new Decision($matches, $matches ? $actions : $set->fallback, $log, (hrtime(true) - $started) / 1e6);
+        $plan = [];
+        foreach ($matches ? $actions : $set->fallback as $template) {
+            $action = $this->resolver->action($template, $context);
+            $this->actionSchema?->validate($action);
+            $plan[] = $action;
+        }
+
+        return new Decision($matches, $plan, $log, (hrtime(true) - $started) / 1e6);
     }
 
     private function active(Rule $rule, ?\DateTimeInterface $at): bool
@@ -126,19 +142,31 @@ final readonly class Evaluation
         } else {
             [$exists, $actual] = $context->lookup($c->field);
             $field = $prefix.$c->field;
+            $dynamic = $c->value instanceof FieldRef || $c->value instanceof Expression;
+            $operand = $dynamic ? $this->resolver->resolve($c->value, $context) : $c->value;
+            if ($dynamic) {
+                $this->operators->checkOperand($op, $operand);
+            }
+            if ($this->strict) {
+                $this->operators->checkInput($field, $op, $exists, $actual, $operand);
+            }
             if ($c->value instanceof Condition) {
                 $result = is_array($actual) && array_is_list($actual) && $this->quantify($op, $c->value, $actual, $field, $children);
             } else {
-                $result = $this->operators->matches($op, $exists, $actual, $c->value);
+                $result = $this->operators->matches($op, $exists, $actual, $operand);
             }
             if ($this->trace) {
-                $masked = array_any($this->sensitive, static fn (string $path): bool => $path === $field || str_starts_with($field, $path.'.') || str_starts_with($path, $field.'.'));
+                $masked = $this->sensitive($field) || ($dynamic && $this->sensitiveOperand($c->value, $prefix));
+                $expected = $dynamic ? self::display($operand) : ($operand instanceof Condition ? '[condition]' : $operand);
                 $node = [
                     'field' => $field,
                     'exists' => $exists,
                     'actual' => $masked ? '[redacted]' : ($exists ? self::display($actual) : '[missing]'),
-                    'expected' => $masked ? '[redacted]' : ($c->value instanceof Condition ? '[condition]' : $c->value),
+                    'expected' => $masked ? '[redacted]' : $expected,
                 ];
+                if ($dynamic && !$masked) {
+                    $node['expression'] = $c->value->jsonSerialize();
+                }
                 if (in_array($op, Operators::UNARY, true)) {
                     unset($node['expected']);
                 }
@@ -174,6 +202,20 @@ final readonly class Evaluation
         }
 
         return $result;
+    }
+
+    private function sensitive(string $field): bool
+    {
+        return array_any($this->sensitive, static fn (string $path): bool => $path === $field || str_starts_with($field, $path.'.') || str_starts_with($path, $field.'.'));
+    }
+
+    private function sensitiveOperand(mixed $value, string $prefix): bool
+    {
+        if ($value instanceof FieldRef) {
+            return $this->sensitive($prefix.$value->path);
+        }
+
+        return $value instanceof Expression && ($this->sensitiveOperand($value->left, $prefix) || $this->sensitiveOperand($value->right, $prefix));
     }
 
     private static function display(mixed $actual): mixed

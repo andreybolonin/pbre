@@ -27,9 +27,12 @@ final class RuleEngine
         int $maxDepth = 32,
         int $maxConditions = 10000,
         private readonly ?\Closure $onDecision = null,
+        private readonly ?ContextSchema $contextSchema = null,
+        private readonly ?ActionSchema $actionSchema = null,
+        private readonly bool $strict = false,
     ) {
         $this->operators = new Operators();
-        $this->validator = new Validator($this->operators, $fields, $actions, $maxDepth, $maxConditions);
+        $this->validator = new Validator($this->operators, $fields, $actions, $maxDepth, $maxConditions, $contextSchema, $actionSchema, $strict);
     }
 
     public function registerOperator(string $name, OperatorInterface $operator): void
@@ -70,9 +73,10 @@ final class RuleEngine
         if ($context instanceof ContextProvider) {
             $context = $context->toRuleContext();
         }
-        $evaluation = new Evaluation($this->operators, $trace || $diagnostic, $diagnostic, $this->sensitive);
-
-        $decision = $evaluation->run($set, is_array($context) ? new Context($context) : $context, $at);
+        $context = is_array($context) ? new Context($context) : $context;
+        $this->contextSchema?->validate($context);
+        $evaluation = new Evaluation($this->operators, $trace || $diagnostic, $diagnostic, $this->sensitive, $this->actionSchema, $this->strict, $at);
+        $decision = $evaluation->run($set, $context);
         if (null !== $this->onDecision) {
             ($this->onDecision)($definition->id, $decision);
         }

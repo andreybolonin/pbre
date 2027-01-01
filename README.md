@@ -10,10 +10,12 @@ Evaluate rules from PHP or JSON, explain decisions and compare two versions on h
 ## Install
 
 ```sh
-composer require andreybolonin/pbre:^0.3
+composer require andreybolonin/pbre:^0.4
 ```
 
 Load your application's Composer autoloader before running the snippets below. See the [changelog](CHANGELOG.md) for release notes.
+
+PBRe 0.4 adds [typed input and action schemas, field references and expressions](docs/expressions.md). Run `php examples/policies.php` from the repository root to try purchase limits, planning windows, tool wear and repair deadlines.
 
 For Symfony 7.4 and 8.x, register the optional [Symfony bundle](docs/symfony.md) to use autowiring, console commands, Messenger and the profiler.
 
@@ -44,7 +46,7 @@ use Pbre\RuleEngine;
 
 $engine = new RuleEngine(
     fields: ['order.total', 'customer.new'],
-    actions: ['require_approval', 'auto_approve'],
+    actions: ['require_approval', 'manual_check'],
     sensitive: ['order.total'],
 );
 
@@ -75,10 +77,10 @@ use Pbre\Strategy;
 $policy = RuleSet::create('orders')
     ->strategy(Strategy::HighestPriority)
     ->add($approval->priority(50))
-    ->fallback(Action::create('auto_approve'));
+    ->fallback(Action::create('manual_check'));
 ```
 
-Fallback actions follow the same allowlist as ordinary actions.
+Fallback actions follow the same allowlist as ordinary actions. Missing fields or a numeric string in place of a number can produce a non-match. Choose a fallback that is safe with incomplete data. In 0.4, use a [context schema](docs/expressions.md) to reject malformed input before evaluation.
 
 | Strategy | Matching order | Result |
 | --- | --- | --- |
@@ -127,7 +129,7 @@ The [schema](schema/rules-v1.json) describes the wire format. `schemaVersion` id
 * The default maximum condition depth is 32 (configurable from 1 to 64) and `maxConditions` is 10,000 across all rules, including groups. Limit incoming document size separately before decoding.
 * Use string keys for maps and lists for sequences. Nested empty maps and numeric object keys are unsupported. Store large identifiers as strings and money in integer minor units within the platform integer range.
 * JSON integer literals outside the PHP integer range load as exact decimal strings and export as quoted strings. Pass matching IDs as strings in your input. Numeric operators such as `gt` reject these operands. Decimal and exponent literals follow PHP floating-point semantics.
-* An omitted allowlist accepts all names. An empty list denies all names. Set explicit allowlists for user-authored rules. Validate allowed action parameters in your application before executing them.
+* An omitted allowlist accepts all names. An empty list denies all names. Set explicit allowlists for user-authored rules. Validate action parameters before execution. In 0.4, an optional `ActionSchema` checks both templates and resolved plans.
 
 ## Explain and execute
 

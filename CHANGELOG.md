@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/andreybolonin/pbre/releases/tag/v0.4.0) · 2027-01-01
+
+* Compare two fields with `FieldRef` and fluent helpers. Calculate thresholds and deadlines using bounded arithmetic and time expressions.
+* Add `ContextSchema`, `ActionSchema` and opt-in strict checks. Validate required and nullable fields, list items, types and allowed values before selecting a fallback.
+* Bind action parameters to facts and expressions. Validate the selected plan before it reaches handlers or Messenger.
+* Extend JSON v1 with explicit `expression` and `bindings` properties. Literal maps keep their meaning. See the [migration notes and examples](docs/expressions.md).
+* Configure the same checks through the Symfony bundle using `context_schema`, `action_schema` and `strict`.
+
 ## [0.3.0](https://github.com/andreybolonin/pbre/releases/tag/v0.3.0) · 2027-01-01
 
 * Integrate PBRe into Symfony 7.4 and 8.x with the optional [Symfony bundle](docs/symfony.md). Autowire the engine, repository and action executor, and register operators and handlers with PHP attributes.

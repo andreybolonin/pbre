@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Pbre\Bridge\Symfony;
 
 use Pbre\ActionExecutor;
+use Pbre\ActionSchema;
 use Pbre\Bridge\Symfony\Command\ExplainCommand;
 use Pbre\Bridge\Symfony\Command\HistoryCommand;
 use Pbre\Bridge\Symfony\Command\ValidateCommand;
+use Pbre\ContextSchema;
 use Pbre\RuleEngine;
 use Pbre\RuleRepository;
 use Pbre\RuleRepositoryInterface;
@@ -45,6 +47,9 @@ final class PbreBundle extends AbstractBundle
     {
         $definition->rootNode()
             ->children()
+                ->variableNode('context_schema')->defaultNull()->end()
+                ->variableNode('action_schema')->defaultNull()->end()
+                ->booleanNode('strict')->defaultFalse()->end()
                 ->variableNode('fields')->defaultNull()->end()
                 ->variableNode('actions')->defaultNull()->end()
                 ->arrayNode('sensitive')->stringPrototype()->end()->end()
@@ -111,16 +116,34 @@ final class PbreBundle extends AbstractBundle
         }
         $container->setAlias(RevisionStore::class, $id);
 
+        foreach (['context_schema' => ContextSchema::class, 'action_schema' => ActionSchema::class] as $key => $class) {
+            if (null !== $config[$key]) {
+                if (!is_array($config[$key])) {
+                    throw new \InvalidArgumentException('Expected a map in pbre.'.$key);
+                }
+                // Validate during container compilation, including unused action parameters.
+                new $class($config[$key]);
+                $container->register($class)->setArguments([$config[$key]]);
+            }
+        }
+        $actions = isset($config['action_schema']) ? new Reference(ActionSchema::class) : null;
         $container->register(RuleEngine::class)->setArguments([
             $config['fields'] ?? null, $config['actions'] ?? null, $config['sensitive'] ?? [],
-            $config['max_depth'], $config['max_conditions'],
+            $config['max_depth'], $config['max_conditions'], null,
+            isset($config['context_schema']) ? new Reference(ContextSchema::class) : null,
+            $actions, $config['strict'],
         ]);
         $container->register(RuleRepository::class)->setArguments([new Reference(RevisionStore::class), new Reference(RuleEngine::class)]);
         $container->setAlias(RuleRepositoryInterface::class, RuleRepository::class);
 
         $container->register(ActionExecutor::class)
             ->setFactory([RegisterRulesPass::class, 'createExecutor'])
-            ->setArguments([[], $config['messenger_actions'] ?? [], empty($config['messenger_actions']) ? null : new Reference($config['messenger_bus'])]);
+            ->setArguments([
+                [],
+                $config['messenger_actions'] ?? [],
+                empty($config['messenger_actions']) ? null : new Reference($config['messenger_bus']),
+                $actions,
+            ]);
 
         if (class_exists(Command::class)) {
             foreach ([ValidateCommand::class, ExplainCommand::class, HistoryCommand::class] as $class) {

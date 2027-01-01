@@ -25,7 +25,7 @@ final class ExplainCommand extends Command
     {
         $this->addArgument('file', InputArgument::REQUIRED, 'JSON definition path')
             ->addArgument('context', InputArgument::REQUIRED, 'Input JSON or @path to a JSON file')
-            ->addOption('at', null, InputOption::VALUE_REQUIRED, 'Evaluation time for validity windows')
+            ->addOption('at', null, InputOption::VALUE_REQUIRED, 'Evaluation time for validity windows and expressions')
             ->addOption('diagnostic', null, InputOption::VALUE_NONE, 'Evaluate skipped conditions in visited rules');
     }
 

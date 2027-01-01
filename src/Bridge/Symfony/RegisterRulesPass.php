@@ -6,6 +6,7 @@ namespace Pbre\Bridge\Symfony;
 
 use Pbre\Action;
 use Pbre\ActionExecutor;
+use Pbre\ActionSchema;
 use Pbre\RuleEngine;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -44,9 +45,9 @@ final class RegisterRulesPass implements CompilerPassInterface
      * @param array<string, \Closure(): callable> $handlers
      * @param list<string> $messages
      */
-    public static function createExecutor(array $handlers, array $messages, ?MessageBusInterface $bus): ActionExecutor
+    public static function createExecutor(array $handlers, array $messages, ?MessageBusInterface $bus, ?ActionSchema $schema = null): ActionExecutor
     {
-        $executor = new ActionExecutor();
+        $executor = new ActionExecutor($schema);
         foreach ($handlers as $name => $resolve) {
             $executor->register($name, static function (Action $action) use ($resolve): void {
                 $resolve()($action);

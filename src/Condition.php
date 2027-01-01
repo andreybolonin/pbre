@@ -22,10 +22,8 @@ final readonly class Condition
 
     public static function compare(string $field, string $operator, mixed $value = null): self
     {
-        if (!preg_match('/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/D', $field)) {
-            throw new \InvalidArgumentException('Invalid field path: '.$field);
-        }
-        if (!$value instanceof self) {
+        Internal\Values::path($field);
+        if (!$value instanceof self && !$value instanceof FieldRef && !$value instanceof Expression) {
             Internal\Values::validate($value);
         }
 

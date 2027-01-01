@@ -7,6 +7,13 @@ namespace Pbre\Internal;
 /** @internal */
 final class Values
 {
+    public static function path(string $field): void
+    {
+        if (!preg_match('/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/D', $field)) {
+            throw new \InvalidArgumentException('Invalid field path: '.$field);
+        }
+    }
+
     public static function validate(mixed $value, int $depth = 0): void
     {
         if ($depth > 32 || is_object($value) || is_resource($value) || (is_float($value) && !is_finite($value))) {

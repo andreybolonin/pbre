@@ -8,6 +8,7 @@ use Pbre\Action;
 use Pbre\ActionExecutor;
 use Pbre\Bridge\Symfony\RuleDataCollector;
 use Pbre\Condition;
+use Pbre\FieldRef;
 use Pbre\Rule;
 use Pbre\RuleEngine;
 use PHPUnit\Framework\TestCase;
@@ -59,12 +60,21 @@ final class BundleTest extends TestCase
     {
         $services = $this->kernel->getContainer()->get('test.service_container');
         $transport = $services->get('messenger.transport.async');
-        $rule = Rule::create('notice')->when(Condition::field('send')->isTrue())->then(Action::create('notify'));
-        $decision = $services->get(RuleEngine::class)->evaluate($rule, ['send' => true]);
+        $rule = Rule::create('notice')->when(Condition::field('send')->isTrue())->then(Action::create('notify', ['amount' => FieldRef::of('order.total')]));
+        $decision = $services->get(RuleEngine::class)->evaluate($rule, ['send' => true, 'order' => ['total' => 210]]);
         self::assertCount(0, $transport->getSent());
         $services->get(ActionExecutor::class)->execute($decision);
         self::assertCount(1, $transport->getSent());
+        self::assertSame(['amount' => 210], $transport->getSent()[0]->getMessage()->parameters);
         self::assertSame('notify', $transport->getSent()[0]->getMessage()->type);
+    }
+
+    public function testConfiguredContextSchemaRejectsNumericStrings(): void
+    {
+        $services = $this->kernel->getContainer()->get('test.service_container');
+        $rule = Rule::create('approval')->when(Condition::field('order.total')->greaterThan(100))->then(Action::create('approval'));
+        $this->expectException(\InvalidArgumentException::class);
+        $services->get(RuleEngine::class)->evaluate($rule, ['order' => ['total' => '210']]);
     }
 
     public function testConsoleAndRedaction(): void

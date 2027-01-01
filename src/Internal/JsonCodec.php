@@ -6,6 +6,8 @@ namespace Pbre\Internal;
 
 use Pbre\Action;
 use Pbre\Condition;
+use Pbre\Expression;
+use Pbre\FieldRef;
 use Pbre\Rule;
 use Pbre\RuleSet;
 use Pbre\Strategy;
@@ -88,8 +90,15 @@ final class JsonCodec
             return 'all' === $group ? Condition::all(...$children) : Condition::any(...$children);
         }
 
-        self::shape($data, ['field' => 'string', 'operator' => 'string'], ['value' => 'mixed']);
+        self::shape($data, ['field' => 'string', 'operator' => 'string'], ['value' => 'mixed', 'expression' => 'stdClass']);
         $op = $data->operator;
+        if (isset($data->expression)) {
+            if (property_exists($data, 'value')) {
+                throw new \InvalidArgumentException('Cannot combine value and expression.');
+            }
+
+            return Condition::compare($data->field, $op, self::expression($data->expression));
+        }
         if (in_array($op, Operators::UNARY, true)) {
             if (property_exists($data, 'value')) {
                 throw new \InvalidArgumentException('Unexpected value for '.$op);
@@ -116,15 +125,54 @@ final class JsonCodec
         }
         $actions = [];
         foreach ($values as $item) {
-            self::shape($item, ['type' => 'string'], ['parameters' => 'stdClass']);
+            self::shape($item, ['type' => 'string'], ['parameters' => 'stdClass', 'bindings' => 'stdClass']);
             $parameters = [];
             foreach ($item->parameters ?? [] as $key => $value) {
                 $parameters[$key] = self::value($value);
+            }
+            if (isset($item->bindings) && !(array) $item->bindings) {
+                throw new \InvalidArgumentException('Empty action bindings.');
+            }
+            foreach ($item->bindings ?? [] as $key => $binding) {
+                if (array_key_exists($key, $parameters)) {
+                    throw new \InvalidArgumentException('Duplicate parameter: '.$key);
+                }
+                $parameters[$key] = self::expression($binding);
             }
             $actions[] = Action::create($item->type, $parameters);
         }
 
         return $actions;
+    }
+
+    private static function expression(mixed $data): FieldRef|Expression
+    {
+        if (isset($data->field)) {
+            self::shape($data, ['field' => 'string']);
+
+            return FieldRef::of($data->field);
+        }
+        if ('at' === ($data->op ?? null)) {
+            self::shape($data, ['op' => 'string']);
+
+            return Expression::at();
+        }
+        self::shape($data, ['op' => 'string', 'left' => 'mixed', 'right' => 'mixed']);
+        $a = $data->left instanceof \stdClass ? self::expression($data->left) : $data->left;
+        $b = $data->right instanceof \stdClass ? self::expression($data->right) : $data->right;
+        try {
+            return match ($data->op) {
+                'add' => Expression::add($a, $b),
+                'subtract' => Expression::subtract($a, $b),
+                'multiply' => Expression::multiply($a, $b),
+                'divide' => Expression::divide($a, $b),
+                'add_seconds' => Expression::addSeconds($a, $b),
+                'seconds_between' => Expression::secondsBetween($a, $b),
+                default => throw new \InvalidArgumentException('Unknown expression: '.$data->op),
+            };
+        } catch (\TypeError $error) {
+            throw new \InvalidArgumentException('Invalid arguments for '.$data->op, previous: $error);
+        }
     }
 
     private static function value(mixed $data): mixed
@@ -181,7 +229,9 @@ final class JsonCodec
                 ? self::encodeCondition($c->children[0]) : array_map(self::encodeCondition(...), $c->children)];
         }
         $result = ['field' => $c->field, 'operator' => $c->operator];
-        if (!in_array($c->operator, Operators::UNARY, true)) {
+        if ($c->value instanceof FieldRef || $c->value instanceof Expression) {
+            $result['expression'] = $c->value;
+        } elseif (!in_array($c->operator, Operators::UNARY, true)) {
             $result['value'] = $c->value instanceof Condition ? self::encodeCondition($c->value) : $c->value;
         }
 

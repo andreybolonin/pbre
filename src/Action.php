@@ -15,13 +15,20 @@ final readonly class Action implements \JsonSerializable
         if ('' === trim($type)) {
             throw new \InvalidArgumentException('An action needs a type.');
         }
+        // Use the same order as the JSON representation, including after publication.
+        $bindings = [];
         foreach ($parameters as $key => $value) {
             if (!is_string($key) || null !== \ReflectionReference::fromArrayElement($parameters, $key)) {
                 throw new \InvalidArgumentException('Action parameters must have string keys.');
             }
-            Internal\Values::validate($value);
+            if ($value instanceof FieldRef || $value instanceof Expression) {
+                $bindings[$key] = $value;
+                unset($parameters[$key]);
+            } else {
+                Internal\Values::validate($value);
+            }
         }
-        $this->parameters = $parameters;
+        $this->parameters = $parameters + $bindings;
     }
 
     /** @param array<string, mixed> $parameters */
@@ -30,9 +37,22 @@ final readonly class Action implements \JsonSerializable
         return new self($type, $parameters);
     }
 
-    /** @return array{type: string, parameters: object} */
+    /** @return array{type: string, parameters: object, bindings?: object} */
     public function jsonSerialize(): array
     {
-        return ['type' => $this->type, 'parameters' => (object) $this->parameters];
+        $parameters = $this->parameters;
+        $bindings = [];
+        foreach ($parameters as $name => $value) {
+            if ($value instanceof FieldRef || $value instanceof Expression) {
+                $bindings[$name] = $value;
+                unset($parameters[$name]);
+            }
+        }
+        $result = ['type' => $this->type, 'parameters' => (object) $parameters];
+        if ($bindings) {
+            $result['bindings'] = (object) $bindings;
+        }
+
+        return $result;
     }
 }

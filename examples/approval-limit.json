@@ -1,0 +1,17 @@
+{
+    "schemaVersion": 1,
+    "id": "purchases",
+    "rules": [{
+        "id": "over_limit",
+        "conditions": {
+            "field": "order.total",
+            "operator": "gt",
+            "expression": {"field": "employee.approval_limit"}
+        },
+        "actions": [{
+            "type": "review",
+            "bindings": {"order": {"field": "order.id"}}
+        }]
+    }],
+    "fallback": [{"type": "manual_check"}]
+}

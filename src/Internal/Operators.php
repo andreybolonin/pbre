@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Pbre\Internal;
 
 use Pbre\Condition;
+use Pbre\Expression;
+use Pbre\FieldRef;
 use Pbre\OperatorInterface;
 
 /** @internal */
@@ -15,6 +17,8 @@ final class Operators
 
     public const array QUANTIFIERS = ['some', 'every', 'none'];
     public const array UNARY = ['exists', 'missing', 'is_null', 'is_true', 'is_false'];
+
+    private const array NON_BINARY = [...self::UNARY, ...self::QUANTIFIERS];
 
     public function register(string $name, OperatorInterface $operator): void
     {
@@ -30,6 +34,14 @@ final class Operators
     public function validate(Condition $condition): void
     {
         $op = $condition->operator;
+        if ($condition->value instanceof FieldRef || $condition->value instanceof Expression) {
+            if (in_array($op, self::NON_BINARY, true)
+                || (null === $this->validOperand($op, null) && !isset($this->custom[$op]))) {
+                throw new \InvalidArgumentException('Invalid operator for expression: '.$op);
+            }
+
+            return;
+        }
         $valid = $this->validOperand($op, $condition->value);
         if ('before' === $op || 'after' === $op) {
             Values::date($condition->value);
@@ -51,12 +63,48 @@ final class Operators
             'in', 'not_in', 'intersects' => is_array($v) && array_is_list($v),
             'count' => is_int($v) && $v >= 0,
             'between', 'not_between' => self::pair($v) && self::number($v[0]) && self::number($v[1]) && $v[0] <= $v[1],
-            'before', 'after' => is_string($v),
+            'before', 'after' => is_string($v) || $v instanceof \DateTimeInterface,
             'between_dates' => self::pair($v) && Values::date($v[0]) <= Values::date($v[1]),
             'exists', 'missing', 'is_null', 'is_true', 'is_false' => null === $v,
             'every', 'some', 'none' => $v instanceof Condition,
             default => null,
         };
+    }
+
+    public function checkOperand(string $op, mixed $value): void
+    {
+        if (false === $this->validOperand($op, $value)) {
+            throw new \InvalidArgumentException('Invalid resolved operand for '.$op);
+        }
+        if ('before' === $op || 'after' === $op) {
+            Values::date($value);
+        }
+        if (is_float($value) && !is_finite($value)) {
+            throw new \InvalidArgumentException('Expected a finite operand.');
+        }
+    }
+
+    public function checkInput(string $field, string $op, bool $exists, mixed $actual, mixed $operand): void
+    {
+        if ('exists' === $op || 'missing' === $op) {
+            return;
+        }
+        if (!$exists) {
+            throw new \InvalidArgumentException('Missing field: '.$field);
+        }
+        $valid = match ($op) {
+            'gt', 'gte', 'lt', 'lte', 'between', 'not_between' => self::number($actual),
+            'is_true', 'is_false' => is_bool($actual),
+            'starts_with', 'ends_with' => is_string($actual),
+            'intersects', 'count' => is_array($actual),
+            'contains' => is_array($actual) || (is_string($actual) && is_string($operand)),
+            'some', 'every', 'none' => is_array($actual) && array_is_list($actual),
+            'eq', 'neq' => null === $operand || null === $actual || get_debug_type($actual) === get_debug_type($operand),
+            default => true,
+        };
+        if (!$valid) {
+            throw new \InvalidArgumentException('Invalid input for '.$field.' '.$op);
+        }
     }
 
     public function matches(string $op, bool $exists, mixed $actual, mixed $v): bool
@@ -96,7 +144,7 @@ final class Operators
         };
     }
 
-    private static function betweenDates(mixed $actual, string $start, string $end): bool
+    private static function betweenDates(mixed $actual, mixed $start, mixed $end): bool
     {
         $date = Values::date($actual);
 
